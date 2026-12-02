@@ -155,31 +155,37 @@ def _infer_name_from_annotation_file(path: Path, image_index: dict[str, Path]) -
     return None
 
 
-def _load_annotation_rows(labels_dir: Path, image_index: dict[str, Path]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
+def _iter_annotation_rows(
+    labels_dir: Path, image_index: dict[str, Path]
+) -> Iterable[dict[str, Any]]:
+    found = False
     for annotation_file in _json_files(labels_dir):
-        if annotation_file.suffix.lower() == ".jsonl":
-            with annotation_file.open("r", encoding="utf-8") as handle:
-                payload_rows = [json.loads(line) for line in handle if line.strip()]
-        else:
-            with annotation_file.open("r", encoding="utf-8") as handle:
-                payload_rows = _normalize_rows(json.load(handle), annotation_file)
         inferred_name = _infer_name_from_annotation_file(annotation_file, image_index)
-        for row in payload_rows:
-            row_name = _row_image_name(row)
-            if row_name is not None:
-                row["name"] = row_name
-            elif inferred_name is not None:
-                row["name"] = inferred_name
+        with annotation_file.open("r", encoding="utf-8") as handle:
+            payload_rows: Iterable[dict[str, Any]]
+            if annotation_file.suffix.lower() == ".jsonl":
+                payload_rows = (json.loads(line) for line in handle if line.strip())
             else:
-                raise BDDDirectLayoutError(
-                    "Annotation row has no image name and its filename cannot be matched to an "
-                    f"image uniquely: {annotation_file}"
-                )
-            rows.append(row)
-    if not rows:
+                payload_rows = _normalize_rows(json.load(handle), annotation_file)
+            for row in payload_rows:
+                row_name = _row_image_name(row)
+                if row_name is not None:
+                    row["name"] = row_name
+                elif inferred_name is not None:
+                    row["name"] = inferred_name
+                else:
+                    raise BDDDirectLayoutError(
+                        "Annotation row has no image name and its filename cannot be matched to an "
+                        f"image uniquely: {annotation_file}"
+                    )
+                found = True
+                yield row
+    if not found:
         raise BDDDirectLayoutError(f"No usable annotation rows found below: {labels_dir}")
-    return rows
+
+
+def _load_annotation_rows(labels_dir: Path, image_index: dict[str, Path]) -> list[dict[str, Any]]:
+    return list(_iter_annotation_rows(labels_dir, image_index))
 
 
 def _validate_rows_against_images(
@@ -217,8 +223,8 @@ def inspect_extracted_bdd_layout(bdd_root: str | Path) -> dict[str, Any]:
         )
     train_images = _image_index(paths["images_train"])
     val_images = _image_index(paths["images_val"])
-    train_rows = _load_annotation_rows(paths["labels_train"], train_images)
-    val_rows = _load_annotation_rows(paths["labels_val"], val_images)
+    train_rows = _iter_annotation_rows(paths["labels_train"], train_images)
+    val_rows = _iter_annotation_rows(paths["labels_val"], val_images)
     train_report = _validate_rows_against_images(train_rows, train_images, "bdd_train")
     val_report = _validate_rows_against_images(val_rows, val_images, "bdd_val")
     exact_overlap = sorted(set(train_images).intersection(val_images))
