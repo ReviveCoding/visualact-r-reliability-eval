@@ -447,6 +447,57 @@ def _cross_partition_phash_audit_cpu_bktree(
     return match_count, examples
 
 
+def _tiled_phash_matches(development_records, final_records, threshold, chunk_size, device):
+    """Count all pairs and return the first 20 in development/final row order."""
+    import torch
+
+    # Keep final hashes on the host between tiles, and parse each hash only once.
+    final_tiles = [
+        torch.tensor(
+            [_phash_to_bits(record.phash) for record in final_records[start : start + chunk_size]],
+            dtype=torch.bool,
+        )
+        for start in range(0, len(final_records), chunk_size)
+    ]
+    if len({tile.shape[1] for tile in final_tiles}) > 1:
+        raise ValueError("final perceptual hashes must have a consistent width")
+
+    match_count = 0
+    examples: list[dict[str, Any]] = []
+    for start_index in range(0, len(development_records), chunk_size):
+        chunk = development_records[start_index : start_index + chunk_size]
+        dev_bits = torch.tensor(
+            [_phash_to_bits(record.phash) for record in chunk], dtype=torch.bool, device=device
+        )
+        remaining = 20 - len(examples)
+        earliest: list[tuple[int, int, int]] = []
+        for tile_index, tile in enumerate(final_tiles):
+            final_bits = tile.to(device)
+            distances = torch.bitwise_xor(dev_bits[:, None, :], final_bits[None, :, :]).sum(dim=2)
+            matches = distances <= threshold
+            count = int(matches.sum().item())
+            match_count += count
+            if remaining and count:
+                coordinates = matches.nonzero(as_tuple=False)[:remaining]
+                values = distances[coordinates[:, 0], coordinates[:, 1]]
+                first_matches = torch.cat((coordinates, values[:, None]), dim=1).cpu().tolist()
+                offset = tile_index * chunk_size
+                earliest.extend((row, offset + col, value) for row, col, value in first_matches)
+                # Later final tiles can still contain an earlier development row.
+                earliest.sort()
+                del earliest[remaining:]
+            del final_bits, distances, matches
+        examples.extend(
+            {
+                "development_image_id": chunk[row].image_id,
+                "final_image_id": final_records[col].image_id,
+                "hamming_distance": distance,
+            }
+            for row, col, distance in earliest
+        )
+    return match_count, examples
+
+
 def _cross_partition_phash_audit_cuda(
     development_records: list[TaskRecord],
     final_records: list[TaskRecord],
@@ -470,39 +521,9 @@ def _cross_partition_phash_audit_cuda(
     device = torch.device("cuda")
     start_time = time.perf_counter()
     torch.cuda.reset_peak_memory_stats(device)
-    final_bits = torch.tensor(
-        [_phash_to_bits(record.phash) for record in final_records],
-        dtype=torch.bool,
-        device=device,
+    match_count, examples = _tiled_phash_matches(
+        development_records, final_records, threshold, chunk_size, device
     )
-    match_count = 0
-    examples: list[dict[str, Any]] = []
-    for start_index in range(0, len(development_records), chunk_size):
-        chunk = development_records[start_index : start_index + chunk_size]
-        dev_bits = torch.tensor(
-            [_phash_to_bits(record.phash) for record in chunk],
-            dtype=torch.bool,
-            device=device,
-        )
-        # [chunk, final, bit] -> [chunk, final] Hamming distances.
-        distances = torch.bitwise_xor(dev_bits[:, None, :], final_bits[None, :, :]).sum(dim=2)
-        matches = distances <= threshold
-        match_count += int(matches.sum().item())
-        if len(examples) < 20 and bool(matches.any().item()):
-            match_indices = matches.nonzero(as_tuple=False).detach().cpu().tolist()
-            for local_dev_index, final_index in match_indices:
-                if len(examples) >= 20:
-                    break
-                dev = chunk[local_dev_index]
-                final = final_records[final_index]
-                examples.append(
-                    {
-                        "development_image_id": dev.image_id,
-                        "final_image_id": final.image_id,
-                        "hamming_distance": int(distances[local_dev_index, final_index].item()),
-                    }
-                )
-        del dev_bits, distances, matches
     torch.cuda.synchronize(device)
     elapsed = time.perf_counter() - start_time
     stats = {

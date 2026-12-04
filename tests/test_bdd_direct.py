@@ -234,3 +234,35 @@ def test_cuda_phash_backend_matches_cpu_when_cuda_is_available(tmp_path: Path) -
     assert cpu["cross_partition_phash"]["examples"] == cuda["cross_partition_phash"]["examples"]
     assert cuda["cross_partition_phash"]["compare_backend_used"] == "cuda"
     assert cuda["cross_partition_phash"]["cuda"]["cuda_peak_memory_reserved_bytes"] >= 0
+
+
+def test_tiled_hamming_matches_row_order_and_inclusive_threshold():
+    from types import SimpleNamespace
+    import pytest
+    from visualact_r.data.bdd_direct import _tiled_phash_matches
+
+    torch = pytest.importorskip("torch")
+    dev = [
+        SimpleNamespace(image_id=f"d{i}", phash=f"{value:016x}")
+        for i, value in enumerate([7, 0, 1, 3])
+    ]
+    final = [SimpleNamespace(image_id=f"f{i}", phash=f"{i % 4:016x}") for i in range(25)]
+    for candidates in (final, final[:1], []):
+        for threshold in (0, 1):
+            expected = []
+            for left in dev:
+                for right in candidates:
+                    distance = (int(left.phash, 16) ^ int(right.phash, 16)).bit_count()
+                    if distance <= threshold:
+                        expected.append(
+                            dict(
+                                development_image_id=left.image_id,
+                                final_image_id=right.image_id,
+                                hamming_distance=distance,
+                            )
+                        )
+            count, examples = _tiled_phash_matches(
+                dev, candidates, threshold, 3, torch.device("cpu")
+            )
+            assert count == len(expected)
+            assert examples == expected[:20]
