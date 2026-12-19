@@ -10,8 +10,8 @@
     },
     {
       "name": "run_visualact_phase_a.ps1",
-      "sha256": "6e170f7a1eca2880625c78864bd5d0261c305c57ad20a632b71ea1635956ada9",
-      "bytes": 24760
+      "sha256": "8c4a740f634245dc4ebb8733519e116dae451b45725fe76a6c6cce72ed8ab3de",
+      "bytes": 24742
     },
     {
       "name": "Start-VisualActR-PhaseA.ps1",

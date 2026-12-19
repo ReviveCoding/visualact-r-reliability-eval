@@ -1,0 +1,2 @@
+# Phase A checksums cover the exact bytes of the deployed scripts.
+/scripts/legacy/*.ps1 text eol=lf

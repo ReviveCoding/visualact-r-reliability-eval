@@ -14,6 +14,18 @@ python scripts\verify_local.py --output runs\local_verify
 
 `verify_local.py` creates an isolated staged source copy plus fresh source, wheel, and sdist environments beneath the requested output directory. It does not alter the source checkout with editable-install metadata or generated test artifacts.
 
+## Legacy Phase A checksums
+
+Run `python -m pytest -q tests/test_ci_contract.py` from the checkout to verify all three
+[Phase A scripts](../scripts/legacy/) against the [manifest](manifests/visualact-r-phase-a-manifest.json)
+and their companion checksums. Preserve LF line endings when copying them to Windows.
+
+The original PowerShell verifier expects a flat deployment directory containing the scripts,
+manifest, project configuration and the original 1,706-byte Phase A README. The repository
+README serves a different purpose. For an unchanged historical deployment, use the
+[original scripts and checksums](https://github.com/ReviveCoding/visualact-r-reliability-eval/tree/a908e6c13f892488285eaee93eece9c0092532c5/scripts/legacy)
+with their [matching manifest](https://github.com/ReviveCoding/visualact-r-reliability-eval/blob/a908e6c13f892488285eaee93eece9c0092532c5/docs/manifests/visualact-r-phase-a-manifest.json).
+
 ## Configuration
 
 ```powershell

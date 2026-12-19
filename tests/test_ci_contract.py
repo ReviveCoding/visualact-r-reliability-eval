@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
 
@@ -21,3 +23,23 @@ def test_ci_covers_package_installs_and_both_hosted_os_paths() -> None:
     assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" in workflow
     assert "OPENBLAS_NUM_THREADS" in workflow
     assert "runtime-provenance" in workflow
+
+
+def test_phase_a_script_integrity() -> None:
+    root = Path(__file__).resolve().parents[1]
+    manifest = root / "docs/manifests/visualact-r-phase-a-manifest.json"
+    entries = json.loads(manifest.read_text(encoding="utf-8"))["files"]
+    scripts = {item["name"]: item for item in entries if item["name"].endswith(".ps1")}
+    assert set(scripts) == {
+        "run_visualact_phase_a.ps1",
+        "Start-VisualActR-PhaseA.ps1",
+        "Verify-VisualActR-PhaseA.ps1",
+    }
+    for name, entry in scripts.items():
+        path = root / "scripts/legacy" / name
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        assert entry["bytes"] == len(data), name
+        assert entry["sha256"] == digest, name
+        checksum = path.with_suffix(".ps1.sha256").read_text(encoding="utf-8")
+        assert checksum.split() == [digest, name], name
