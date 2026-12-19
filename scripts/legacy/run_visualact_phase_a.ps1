@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$RepoRoot,
-    [string]$BddRoot = "C:\Users\bjw-0\Downloads\Project_Data\bdd100k",
-    [string]$OutputRoot = "C:\Users\bjw-0\ML_Outputs\Apple01_visualact-r",
+    [string]$BddRoot = "$HOME\Downloads\Project_Data\bdd100k",
+    [string]$OutputRoot = "$HOME\ML_Outputs\Apple01_visualact-r",
     [string]$HfCacheRoot = "C:\hf-visualact-r",
     [string]$PipCacheRoot = "C:\pip-cache\visualact-r",
     [switch]$SkipFullPackageVerifier,
