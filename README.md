@@ -187,3 +187,5 @@ Never claim official BDD100K leaderboard performance, autonomous-driving deploym
 - [Claim boundary](docs/CLAIM_BOUNDARY.md)
 - [v0.5.2 validation evidence](docs/VALIDATION.md)
 - [v0.5.2 pre-execution validation](docs/PREEXECUTION_VALIDATION.md)
+
+[Technical report](TECHNICAL_REPORT.md)
