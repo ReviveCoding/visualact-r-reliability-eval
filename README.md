@@ -1,4 +1,6 @@
-# VisualAct-R v0.6.0
+# VisualAct-R v0.6.5
+
+VisualAct-R tests whether the image regions selected for a triage decision contain the evidence the decision requires. The detector cache passed validation on 15,000 BDD100K records. The CEF development gate stayed on HOLD, so the recorded downstream evaluation used non-maximum suppression and a constant fallback. [Decision and trace counts](evidence/final_evidence_summary.md)
 
 ## BDD100K adapter and evaluation split
 
